@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>🎯 PLTV – Game Pemantik (Pilihan Ganda + Penjelasan)</title>
+  <style>
+    :root{--bg:#0f172a;--panel:#0b1220;--text:#e5e7eb;--muted:#94a3b8;--ok:#22c55e;--bad:#ef4444;--brand:#38bdf8}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,#0b1220,#0f172a);color:var(--text)}
+    .wrap{max-width:960px;margin:0 auto;padding:20px}
+    .card{background:rgba(11,18,32,.9);border:1px solid #1f2937;border-radius:16px;padding:16px;box-shadow:0 10px 28px rgba(0,0,0,.35);margin-bottom:14px}
+    h1{margin:0 0 6px;font-size:clamp(22px,3.5vw,32px)}
+    .muted{color:var(--muted)}
+    .btn{appearance:none;border:none;background:#0b1220;border:1px solid #334155;color:#e5e7eb;padding:10px 14px;border-radius:12px;font-weight:700;cursor:pointer}
+    .btn.primary{background:linear-gradient(135deg,#2563eb,#22c55e);border:none}
+    .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+    .tag{display:inline-block;font-size:12px;border:1px solid #334155;border-radius:999px;padding:4px 8px;color:#a5b4fc}
+    .qbox{border:1px solid #334155;border-radius:12px;padding:12px;margin-top:8px}
+    .opt{display:block;margin:8px 0}
+    .opt input{transform:scale(1.2);margin-right:8px}
+    .ok{color:var(--ok);font-weight:800}
+    .no{color:var(--bad);font-weight:800}
+    .progress{height:8px;background:#0b1220;border:1px solid #334155;border-radius:999px;overflow:hidden}
+    .bar{height:100%;background:#22c55e;width:0%}
+    .big{font-size:18px}
+    .expl{background:#0b1220;border:1px solid #334155;border-radius:10px;padding:10px;margin-top:8px;color:#c7d2fe}
+    .expl b{color:#93c5fd}
+    .lock{opacity:.9}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" id="intro">
+    <h1>🎯 PLTV – Game Pemantik</h1>
+    <p class="muted big">Fokus: mengenali <b>tanda-tanda</b> PLTV (<, ≤, >, ≥), kapan <b>membalik tanda</b>, membaca <b>HP di garis bilangan</b>, dan memodelkan <b>konteks</b>. Semua soal pilihan ganda, ada <b>penjelasan otomatis</b> setelah dicek.</p>
+    <button class="btn primary" id="start">Mulai</button>
+  </div>
+
+  <div class="card" id="game" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div class="tag" id="topic">–</div>
+      <div class="tag">Skor: <span id="score">0</span>/<span id="total">0</span></div>
+    </div>
+    <div class="progress" style="margin-top:8px"><div id="bar" class="bar"></div></div>
+
+    <div class="qbox" aria-live="polite">
+      <div id="qtext" style="font-weight:800"></div>
+      <div id="opts"></div>
+      <div id="fb" style="min-height:24px;margin-top:6px"></div>
+      <div id="explain"></div>
+      <div class="row">
+        <button class="btn" id="hint">Petunjuk</button>
+        <button class="btn primary" id="check">Cek</button>
+      </div>
+      <div id="hinttext" class="muted" style="display:none;margin-top:6px"></div>
+    </div>
+
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="prev">Sebelumnya</button>
+      <button class="btn" id="next">Berikutnya</button>
+    </div>
+  </div>
+
+  <div class="card" id="result" style="display:none">
+    <h2>🎉 Hasil</h2>
+    <p id="summary"></p>
+    <div class="qbox">
+      <b>Ringkas:</b>
+      <p class="muted">PLTV memakai <b>tanda ketaksamaan</b> (<, ≤, >, ≥). Saat <b>kali/bagi</b> bilangan <b>negatif</b>, <b>balik tanda</b>. HP ditunjukkan di garis bilangan (titik tertutup untuk ≤/≥, titik terbuka untuk </b><</b>/</b>></b>).</p>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="restart">Main Lagi</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // Urutkan agar nomor 1: "PLTV menggunakan tanda apa?"
+  const bank = [
+    {
+      topic:'Tanda PLTV',
+      text:'PLTV menggunakan tanda apa?',
+      opts:[
+        'Tanda sama dengan (=)',
+        'Tanda pertidaksamaan (<, ≤, >, ≥)',
+        'Tidak menggunakan tanda'
+      ],
+      ans:1,
+      hint:'Beda dengan persamaan yang pakai =.',
+      expl:'PLTV memakai <b>tanda ketaksamaan</b> (<, ≤, >, ≥), bukan tanda sama dengan.'
+    },
+    {
+      topic:'Makna frasa → tanda',
+      text:'Frasa “paling banyak Rp200.000” cocok dengan tanda …',
+      opts:['≥','≤','>'],
+      ans:1,
+      hint:'“paling banyak” = tidak lebih dari.',
+      expl:'“Paling banyak” berarti <b>tidak lebih dari</b> → gunakan tanda <b>≤</b>.'
+    },
+    {
+      topic:'Makna frasa → tanda',
+      text:'Frasa “minimal 12 tahun” cocok dengan tanda …',
+      opts:['≤','≥','<'],
+      ans:1,
+      hint:'“minimal / setidaknya” = tidak kurang dari.',
+      expl:'“Minimal / setidaknya” berarti <b>tidak kurang dari</b> → gunakan <b>≥</b>.'
+    },
+    {
+      topic:'Aturan balik tanda',
+      text:'Kapan tanda pertidaksamaan harus dibalik arahnya?',
+      opts:[
+        'Saat menambah bilangan positif pada kedua ruas',
+        'Saat mengalikan atau membagi dengan bilangan <b>negatif</b>',
+        'Saat mengalikan dengan 1'
+      ],
+      ans:1,
+      hint:'Perhatikan operasi dengan bilangan negatif.',
+      expl:'Jika <b>kali/bagi</b> kedua ruas dengan bilangan <b>negatif</b>, <b>balik</b> tanda pertidaksamaan.'
+    },
+    {
+      topic:'Baca HP di garis bilangan',
+      text:'Untuk x ≤ 5, gambarnya yang benar adalah …',
+      opts:[
+        'Titik 5 tertutup, panah ke kiri',
+        'Titik 5 terbuka, panah ke kanan',
+        'Titik 5 tertutup, panah ke kanan'
+      ],
+      ans:0,
+      hint:'≤ berarti termasuk 5 dan semua nilai di sebelah mana?',
+      expl:'x ≤ 5 berarti <b>termasuk 5</b> (titik <b>tertutup</b>) dan semua nilai <b>lebih kecil</b> (panah <b>ke kiri</b>).' 
+    },
+    {
+      topic:'Model konteks',
+      text:'Harga kaos Rp45.000/pcs, ongkir tetap Rp20.000. Anggaran Budi paling banyak Rp200.000. Model yang tepat untuk banyak kaos x adalah …',
+      opts:[
+        '45.000x + 20.000 ≥ 200.000',
+        '45.000x + 20.000 ≤ 200.000',
+        '45.000x − 20.000 ≤ 200.000'
+      ],
+      ans:1,
+      hint:'“paling banyak” → ≤',
+      expl:'Total biaya tidak boleh melebihi anggaran: <b>45.000x + 20.000 ≤ 200.000</b>.'
+    },
+    {
+      topic:'Selesaikan PLTV',
+      text:'3x − 5 ≤ 16. Nilai x yang benar adalah …',
+      opts:['x ≤ 7','x ≥ 7','x < 7'],
+      ans:0,
+      hint:'Pindahkan konstanta lalu bagi koefisien.',
+      expl:'3x ≤ 21 → x ≤ 7.'
+    },
+    {
+      topic:'Selesaikan PLTV (balik tanda)',
+      text:'−2x + 7 > 1. Nilai x yang benar adalah …',
+      opts:['x > 3','x < 3','x ≥ 3'],
+      ans:1,
+      hint:'Hati-hati saat bagi bilangan negatif.',
+      expl:'−2x > −6 → bagi −2 → <b>x < 3</b> (tanda <b>berbalik</b>).' 
+    },
+    {
+      topic:'Pilih tanda yang tepat',
+      text:'“Berat paket tidak melebihi 20 kg.”',
+      opts:['w ≥ 20','w ≤ 20','w > 20'],
+      ans:1,
+      hint:'“Tidak melebihi” = tidak lebih dari.',
+      expl:'Gunakan tanda <b>≤</b>: w ≤ 20.'
+    },
+    {
+      topic:'Pilih tanda yang tepat',
+      text:'“Suhu di bawah 0°C.”',
+      opts:['t ≥ 0','t ≤ 0','t < 0'],
+      ans:2,
+      hint:'“Di bawah” = kurang dari.',
+      expl:'Gunakan <b><</b>: t < 0.'
+    }
+  ];
+
+  // Elemen
+  const intro = document.getElementById('intro');
+  const game  = document.getElementById('game');
+  const result= document.getElementById('result');
+  const qtext = document.getElementById('qtext');
+  const optsEl= document.getElementById('opts');
+  const topic = document.getElementById('topic');
+  const fb    = document.getElementById('fb');
+  const expl  = document.getElementById('explain');
+  const hint  = document.getElementById('hint');
+  const hinttext = document.getElementById('hinttext');
+  const bar   = document.getElementById('bar');
+  const scoreEl = document.getElementById('score');
+  const totalEl = document.getElementById('total');
+
+  const prev  = document.getElementById('prev');
+  const next  = document.getElementById('next');
+  const check = document.getElementById('check');
+
+  // State
+  let i=0, score=0; const total = bank.length; totalEl.textContent = total;
+  let answered = Array(total).fill(false);
+  let correct  = Array(total).fill(false);
+
+  function render(){
+    const q = bank[i];
+    topic.textContent = q.topic;
+    qtext.innerHTML = `No. <b>${i+1}</b> · ${q.text}`;
+    optsEl.innerHTML = q.opts.map((o,idx)=>`<label class="opt"><input type="radio" name="opt" value="${idx}"> ${o}</label>`).join('');
+    fb.innerHTML=''; expl.innerHTML=''; hinttext.style.display='none'; hinttext.textContent = '💡 '+q.hint;
+    bar.style.width = `${(i/total)*100}%`;
+    prev.disabled = (i===0); next.disabled = (i===total-1);
+  }
+
+  function lockOptions(){
+    optsEl.querySelectorAll('input').forEach(inp=> inp.disabled = true);
+    optsEl.classList.add('lock');
+  }
+
+  function checkAns(){
+    const sel = document.querySelector('input[name="opt"]:checked');
+    if(!sel){ fb.innerHTML = '<span class="no">✖ Pilih salah satu jawaban.</span>'; return; }
+    const q = bank[i];
+    const choice = Number(sel.value);
+    const ok = choice===q.ans;
+    answered[i] = true; correct[i] = ok;
+
+    // highlight correct option
+    const labels = [...optsEl.querySelectorAll('label')];
+    labels[q.ans].style.outline = '2px solid var(--ok)';
+    if(!ok){ labels[choice].style.outline = '2px solid var(--bad)'; }
+
+    fb.innerHTML = ok
+      ? '<span class="ok">✔ Tepat! Bagus.</span>'
+      : `<span class="no">✖ Belum tepat.</span> <span class="muted">Jawaban yang benar: <b>${q.opts[q.ans]}</b></span>`;
+
+    expl.innerHTML = `<div class="expl"><b>Penjelasan:</b> ${q.expl}</div>`;
+
+    // update score (jumlah benar unik)
+    const newScore = correct.filter(Boolean).length; if(newScore!==score){ score=newScore; scoreEl.textContent=score; }
+
+    lockOptions();
+  }
+
+  function finish(){
+    game.style.display='none'; result.style.display='block';
+    const msg = score>=bank.length-1? 'Mantap! Kamu paham konsep dasarnya.' : (score>=Math.ceil(bank.length*0.6)? 'Bagus! Tinggal sedikit lagi.' : 'Tidak apa, coba lagi pelan-pelan.');
+    document.getElementById('summary').innerHTML = `Skor kamu <b>${score}/${bank.length}</b>. ${msg}`;
+  }
+
+  // Events
+  document.getElementById('start').onclick = ()=>{ intro.style.display='none'; game.style.display='block'; render(); };
+  hint.onclick = ()=>{ hinttext.style.display='block'; };
+  check.onclick= checkAns;
+  prev.onclick = ()=>{ if(i>0){ i--; render(); }};
+  next.onclick = ()=>{ if(i<bank.length-1){ i++; render(); } else { finish(); } };
+  document.getElementById('restart').onclick = ()=>{ i=0; score=0; scoreEl.textContent=0; answered.fill(false); correct.fill(false); result.style.display='none'; intro.style.display='block'; };
+})();
+</script>
+</body>
+</html>
